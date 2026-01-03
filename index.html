@@ -1,277 +1,120 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Face & Hand Detection</title>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/holistic/holistic.js"></script>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            padding: 20px;
-        }
-        
-        .container {
-            background: white;
-            border-radius: 20px;
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-            overflow: hidden;
-            max-width: 800px;
-            width: 100%;
-        }
-        
-        .header {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 30px;
-            text-align: center;
-        }
-        
-        .header h1 {
-            font-size: 28px;
-            margin-bottom: 5px;
-        }
-        
-        .header p {
-            font-size: 14px;
-            opacity: 0.9;
-        }
-        
-        .content {
-            padding: 30px;
-        }
-        
-        .video-container {
-            position: relative;
-            width: 100%;
-            background: #f5f5f5;
-            border-radius: 15px;
-            overflow: hidden;
-            margin-bottom: 20px;
-        }
-        
-        video {
-            width: 100%;
-            display: block;
-            transform: scaleX(-1);
-        }
-        
-        canvas {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-        }
-        
-        .controls {
-            display: flex;
-            gap: 10px;
-            justify-content: center;
-            flex-wrap: wrap;
-        }
-        
-        button {
-            padding: 12px 25px;
-            border: none;
-            border-radius: 8px;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.3s ease;
-        }
-        
-        .btn-primary {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-        }
-        
-        .btn-primary:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
-        }
-        
-        .btn-secondary {
-            background: #f0f0f0;
-            color: #333;
-        }
-        
-        .btn-secondary:hover {
-            background: #e0e0e0;
-        }
-        
-        .stats {
-            background: #f9f9f9;
-            padding: 15px;
-            border-radius: 8px;
-            margin-top: 20px;
-            font-size: 14px;
-        }
-        
-        .stat-item {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 8px;
-        }
-        
-        .stat-label {
-            font-weight: 600;
-            color: #667eea;
-        }
-    </style>
+  <meta charset="UTF-8">
+  <title>Live Face & Hand Detection</title>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+  
+  <style>
+    body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; }
+    .container { position: relative; width: 640px; height: 480px; }
+    #webcam { position: absolute; left: 0; top: 0; transform: rotateY(180deg); width: 640px; height: 480px; }
+    #output_canvas { position: absolute; left: 0; top: 0; transform: rotateY(180deg); width: 640px; height: 480px; }
+    .status { margin-top: 10px; font-weight: bold; color: #d63031; }
+  </style>
 </head>
 <body>
-    <div class="container">
-        <div class="header">
-            <h1>🎥 Face & Hand Detection</h1>
-            <p>Real-time capture with MediaPipe Holistic</p>
-        </div>
-        
-        <div class="content">
-            <div class="video-container">
-                <video id="video"></video>
-                <canvas id="canvas"></canvas>
-            </div>
-            
-            <div class="controls">
-                <button class="btn-primary" onclick="startCamera()">Start Camera</button>
-                <button class="btn-secondary" onclick="stopCamera()">Stop Camera</button>
-                <button class="btn-secondary" onclick="captureFrame()">Capture Frame</button>
-            </div>
-            
-            <div class="stats">
-                <div class="stat-item">
-                    <span class="stat-label">Face Detected:</span>
-                    <span id="faceStatus">No</span>
-                </div>
-                <div class="stat-item">
-                    <span class="stat-label">Hands Detected:</span>
-                    <span id="handStatus">0</span>
-                </div>
-                <div class="stat-item">
-                    <span class="stat-label">FPS:</span>
-                    <span id="fps">0</span>
-                </div>
-            </div>
-        </div>
-    </div>
+  <h1>Face & Hand Tracking</h1>
+  <div class="container">
+    <video id="webcam" autoplay playsinline></video>
+    <canvas id="output_canvas"></canvas>
+  </div>
+  <p class="status" id="status">Loading Models...</p>
 
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.2"></script>
-    <script>
-        const video = document.getElementById('video');
-        const canvas = document.getElementById('canvas');
-        const ctx = canvas.getContext('2d');
-        let camera;
-        let holistic;
-        let lastTime = Date.now();
-        let frameCount = 0;
+  <script type="module">
+    const videoElement = document.getElementById('webcam');
+    const canvasElement = document.getElementById('output_canvas');
+    const canvasCtx = canvasElement.getContext('2d');
+    const statusText = document.getElementById('status');
 
-        const drawingConfig = {
-            fillColor: '#00FF00',
-            lineWidth: 2
-        };
+    // Initialize Hand Detection
+    const hands = new Hands({
+      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+    });
 
-        async function initHolistic() {
-            const vision = await Holistic({
-                locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/holistic/${file}`
-            });
-            
-            holistic = vision;
-            holistic.setOptions({
-                model: 'lite',
-                staticImageMode: false
-            });
+    hands.setOptions({
+      maxNumHands: 2,
+      modelComplexity: 1,
+      minDetectionConfidence: 0.5,
+      minTrackingConfidence: 0.5
+    });
 
-            holistic.onResults(onResults);
+    // Initialize Face Detection (Face Mesh)
+    const faceMesh = new FaceMesh({
+      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
+    });
+
+    faceMesh.setOptions({
+      maxNumFaces: 1,
+      refineLandmarks: true,
+      minDetectionConfidence: 0.5,
+      minTrackingConfidence: 0.5
+    });
+
+    // Drawing results
+    function onResults(handResults, faceResults) {
+      // Set canvas size to match video
+      canvasElement.width = videoElement.videoWidth;
+      canvasElement.height = videoElement.videoHeight;
+
+      canvasCtx.save();
+      canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+      
+      // Draw Hand Landmarks
+      if (handResults.multiHandLandmarks) {
+        for (const landmarks of handResults.multiHandLandmarks) {
+          drawConnectors(canvasCtx, landmarks, HAND_CONNECTIONS, {color: '#00FF00', lineWidth: 5});
+          drawLandmarks(canvasCtx, landmarks, {color: '#FF0000', lineWidth: 2});
         }
+      }
 
-        function onResults(results) {
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-            // Draw face landmarks
-            if (results.faceLandmarks) {
-                drawLandmarks(results.faceLandmarks, '#FF6B6B');
-                document.getElementById('faceStatus').textContent = 'Yes';
-            } else {
-                document.getElementById('faceStatus').textContent = 'No';
-            }
-
-            // Draw hand landmarks
-            let handCount = 0;
-            if (results.leftHandLandmarks) {
-                drawLandmarks(results.leftHandLandmarks, '#4ECDC4');
-                handCount++;
-            }
-            if (results.rightHandLandmarks) {
-                drawLandmarks(results.rightHandLandmarks, '#95E1D3');
-                handCount++;
-            }
-            document.getElementById('handStatus').textContent = handCount;
-
-            // Update FPS
-            frameCount++;
-            const now = Date.now();
-            if (now - lastTime >= 1000) {
-                document.getElementById('fps').textContent = frameCount;
-                frameCount = 0;
-                lastTime = now;
-            }
+      // Draw Face Mesh
+      if (faceResults && faceResults.multiFaceLandmarks) {
+        for (const landmarks of faceResults.multiFaceLandmarks) {
+          drawConnectors(canvasCtx, landmarks, FACEMESH_TESSELATION, {color: '#C0C0C070', lineWidth: 1});
         }
+      }
+      canvasCtx.restore();
+    }
 
-        function drawLandmarks(landmarks, color) {
-            landmarks.forEach((landmark, index) => {
-                const x = landmark.x * canvas.width;
-                const y = landmark.y * canvas.height;
-                
-                ctx.fillStyle = color;
-                ctx.beginPath();
-                ctx.arc(x, y, 4, 0, 2 * Math.PI);
-                ctx.fill();
-            });
-        }
+    // Combine detectors into a single loop
+    async function detectionLoop() {
+      if (videoElement.paused || videoElement.ended) return;
+      
+      // Send video frame to both models
+      await hands.send({image: videoElement});
+      await faceMesh.send({image: videoElement});
+      
+      requestAnimationFrame(detectionLoop);
+    }
 
-        async function startCamera() {
-            if (!holistic) await initHolistic();
-            
-            camera = new Camera(video, {
-                onFrame: async () => {
-                    await holistic.send({image: video});
-                },
-                width: 640,
-                height: 480
-            });
-            
-            await camera.initialize();
-            await camera.start();
-        }
+    hands.onResults((res) => {
+        // We sync both in the same frame
+        faceMesh.onResults((faceRes) => {
+            onResults(res, faceRes);
+            statusText.innerText = "Running: Camera Active";
+        });
+    });
 
-        function stopCamera() {
-            if (camera) camera.stop();
-        }
+    // Access Camera
+    async function setupCamera() {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: 640, height: 480 },
+        audio: false
+      });
+      videoElement.srcObject = stream;
+      videoElement.onloadedmetadata = () => {
+        videoElement.play();
+        detectionLoop();
+      };
+    }
 
-        function captureFrame() {
-            const link = document.createElement('a');
-            link.href = canvas.toDataURL('image/png');
-            link.download = `capture-${Date.now()}.png`;
-            link.click();
-        }
-
-        initHolistic();
-    </script>
+    setupCamera().catch(err => {
+        statusText.innerText = "Error: Camera access denied.";
+        console.error(err);
+    });
+  </script>
 </body>
 </html>
